@@ -1,0 +1,8 @@
+node_modules
+build
+coverage
+cypress
+.git
+.env*
+npm-debug.log*
+*.log

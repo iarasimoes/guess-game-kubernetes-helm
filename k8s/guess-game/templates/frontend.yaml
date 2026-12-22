@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: frontend}
+  template:
+    metadata:
+      labels: {app: frontend}
+      annotations:
+        checksum/nginx: {{ .Files.Get "files/nginx.conf" | sha256sum | quote }}
+    spec:
+      containers:
+        - name: nginx
+          image: "docker.io/{{ required "Configure dockerHub em values.yaml" .Values.dockerHub }}/{{ .Values.frontend.repository }}:{{ .Values.frontend.tag }}"
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet: {path: /, port: 80}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /, port: 80}
+            periodSeconds: 15
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+      volumes:
+        - name: config
+          configMap: {name: nginx-config}

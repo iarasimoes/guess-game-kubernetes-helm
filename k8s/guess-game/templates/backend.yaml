@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  selector:
+    matchLabels: {app: backend}
+  template:
+    metadata:
+      labels: {app: backend}
+    spec:
+      initContainers:
+        - name: aguardar-postgres
+          image: "docker.io/{{ .Values.dockerHub }}/{{ .Values.postgres.repository }}:{{ .Values.postgres.tag }}"
+          command: ["sh", "-c", "until pg_isready -h postgres -U guess -d guess_game; do sleep 2; done"]
+      containers:
+        - name: flask
+          image: "docker.io/{{ required "Configure dockerHub em values.yaml" .Values.dockerHub }}/{{ .Values.backend.repository }}:{{ .Values.backend.tag }}"
+          ports:
+            - containerPort: 5000
+          env:
+            - {name: FLASK_DB_TYPE, value: postgres}
+            - {name: FLASK_DB_HOST, value: postgres}
+            - {name: FLASK_DB_NAME, value: guess_game}
+            - {name: FLASK_DB_USER, value: guess}
+            - name: FLASK_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: guess-db, key: password}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          readinessProbe:
+            httpGet: {path: /health, port: 5000}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /health, port: 5000}
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: backend
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: backend
+  minReplicas: {{ .Values.backend.hpa.min }}
+  maxReplicas: {{ .Values.backend.hpa.max }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.backend.hpa.cpu }}
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120

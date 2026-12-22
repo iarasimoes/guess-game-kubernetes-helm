@@ -1,0 +1,16 @@
+dockerHub: "iarasimoes"
+frontend:
+  repository: puc-guess-game-frontend
+  tag: "1.0.0"
+backend:
+  repository: puc-guess-game-backend
+  tag: "1.0.0"
+  hpa:
+    min: 2
+    max: 5
+    cpu: 60
+postgres:
+  repository: puc-guess-game-postgres
+  tag: "16-alpine"
+  storage: 1Gi
+  storageClass: local-path
